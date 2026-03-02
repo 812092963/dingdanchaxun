@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理后台 - 订单查询系统</title>
+    <!-- Tailwind CSS v3 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    <!-- Supabase JS SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#1e40af',
+                        secondary: '#3b82f6',
+                        accent: '#60a5fa',
+                        light: '#eff6ff',
+                        dark: '#1e3a8a',
+                        success: '#10b981',
+                        warning: '#f59e0b',
+                        danger: '#ef4444'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .bg-gradient-primary {
+                background: linear-gradient(135deg, theme('colors.primary'), theme('colors.secondary'));
+            }
+            .text-shadow {
+                text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            }
+            .transition-all-300 {
+                transition: all 300ms ease-in-out;
+            }
+            .sidebar-active {
+                @apply bg-primary text-white;
+            }
+            .sidebar-icon {
+                @apply mr-3 text-lg;
+            }
+            .status-badge {
+                @apply px-2 py-1 rounded-full text-xs font-medium;
+            }
+            .status-pending {
+                @apply bg-blue-100 text-blue-800;
+            }
+            .status-processing {
+                @apply bg-amber-100 text-amber-800;
+            }
+            .status-shipped {
+                @apply bg-emerald-100 text-emerald-800;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col">
+    <!-- 顶部导航栏 -->
+    <header class="bg-white shadow-sm z-10">
+        <div class="flex justify-between items-center px-4 py-3">
+            <div class="flex items-center space-x-3">
+                <button id="sidebarToggle" class="lg:hidden text-gray-600 hover:text-primary focus:outline-none">
+                    <i class="fa fa-bars text-xl"></i>
+                </button>
+                <div class="flex items-center space-x-2">
+                    <i class="fa fa-box text-xl text-primary"></i>
+                    <h1 class="text-lg font-bold text-gray-800">订单查询系统 - 管理后台</h1>
+                </div>
+            </div>
+            <div class="flex items-center space-x-4">
+                <div class="relative">
+                    <button id="notificationBtn" class="text-gray-600 hover:text-primary focus:outline-none">
+                        <i class="fa fa-bell text-xl"></i>
+                        <span class="absolute top-0 right-0 w-2 h-2 bg-red-500 rounded-full"></span>
+                    </button>
+                </div>
+                <div class="relative">
+                    <button id="userMenuBtn" class="flex items-center space-x-2 text-gray-600 hover:text-primary focus:outline-none">
+                        <div class="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center">
+                            <i class="fa fa-user"></i>
+                        </div>
+                        <span class="hidden md:inline-block text-sm font-medium">管理员</span>
+                        <i class="fa fa-chevron-down text-xs"></i>
+                    </button>
+                    <div id="userMenu" class="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 hidden z-50">
+                        <a href="#" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">个人资料</a>
+                        <a href="#" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">设置</a>
+                        <hr class="my-1">
+                        <a href="#" id="logoutBtn" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">退出登录</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="flex flex-1 overflow-hidden">
+        <!-- 侧边栏 -->
+        <aside id="sidebar" class="w-64 bg-white shadow-md hidden lg:block flex-shrink-0 transition-all duration-300 ease-in-out">
+            <nav class="mt-5 px-2">
+                <a href="#" class="sidebar-link sidebar-active flex items-center px-4 py-3 rounded-md mb-1 transition-all-300">
+                    <i class="fa fa-dashboard sidebar-icon"></i>
+                    <span>仪表盘</span>
+                </a>
+                <a href="#" class="sidebar-link flex items-center px-4 py-3 rounded-md mb-1 text-gray-700 hover:bg-gray-100 transition-all-300">
+                    <i class="fa fa-list-alt sidebar-icon"></i>
+                    <span>订单管理</span>
+                </a>
+                <a href="#" class="sidebar-link flex items-center px-4 py-3 rounded-md mb-1 text-gray-700 hover:bg-gray-100 transition-all-300">
+                    <i class="fa fa-plus-circle sidebar-icon"></i>
+                    <span>订单录入</span>
+                </a>
+                <a href="#" class="sidebar-link flex items-center px-4 py-3 rounded-md mb-1 text-gray-700 hover:bg-gray-100 transition-all-300">
+                    <i class="fa fa-camera sidebar-icon"></i>
+                    <span>OCR识别</span>
+                </a>
+                <a href="#" class="sidebar-link flex items-center px-4 py-3 rounded-md mb-1 text-gray-700 hover:bg-gray-100 transition-all-300">
+                    <i class="fa fa-users sidebar-icon"></i>
+                    <span>用户管理</span>
+                </a>
+                <a href="#" class="sidebar-link flex items-center px-4 py-3 rounded-md mb-1 text-gray-700 hover:bg-gray-100 transition-all-300">
+                    <i class="fa fa-bar-chart sidebar-icon"></i>
+                    <span>统计分析</span>
+                </a>
+                <a href="#" class="sidebar-link flex items-center px-4 py-3 rounded-md mb-1 text-gray-700 hover:bg-gray-100 transition-all-300">
+                    <i class="fa fa-cog sidebar-icon"></i>
+                    <span>系统设置</span>
+                </a>
+            </nav>
+        </aside>
+
+        <!-- 主内容区 -->
+        <main class="flex-1 overflow-y-auto p-4">
+            <!-- 仪表盘概览 -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                <div class="bg-white rounded-lg shadow-sm p-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-sm text-gray-500 font-medium">总订单数</p>
+                            <p class="text-2xl font-bold text-gray-800">1,285</p>
+                        </div>
+                        <div class="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
+                            <i class="fa fa-box text-blue-500"></i>
+                        </div>
+                    </div>
+                    <div class="mt-2 flex items-center">
+                        <span class="text-green-500 text-sm font-medium flex items-center">
+                            <i class="fa fa-arrow-up mr-1"></i> 12%
+                        </span>
+                        <span class="text-gray-500 text-xs ml-2">较上月</span>
+                    </div>
+                </div>
+                <div class="bg-white rounded-lg shadow-sm p-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-sm text-gray-500 font-medium">待熬制</p>
+                            <p class="text-2xl font-bold text-gray-800">328</p>
+                        </div>
+                        <div class="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
+                            <i class="fa fa-clock-o text-blue-500"></i>
+                        </div>
+                    </div>
+                    <div class="mt-2 flex items-center">
+                        <span class="text-red-500 text-sm font-medium flex items-center">
+                            <i class="fa fa-arrow-up mr-1"></i> 8%
+                        </span>
+                        <span class="text-gray-500 text-xs ml-2">较上周</span>
+                    </div>
+                </div>
+                <div class="bg-white rounded-lg shadow-sm p-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-sm text-gray-500 font-medium">已熬制</p>
+                            <p class="text-2xl font-bold text-gray-800">456</p>
+                        </div>
+                        <div class="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center">
+                            <i class="fa fa-cogs text-amber-500"></i>
+                        </div>
+                    </div>
+                    <div class="mt-2 flex items-center">
+                        <span class="text-green-500 text-sm font-medium flex items-center">
+                            <i class="fa fa-arrow-up mr-1"></i> 15%
+                        </span>
+                        <span class="text-gray-500 text-xs ml-2">较上周</span>
+                    </div>
+                </div>
+                <div class="bg-white rounded-lg shadow-sm p-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-sm text-gray-500 font-medium">已发货</p>
+                            <p class="text-2xl font-bold text-gray-800">501</p>
+                        </div>
+                        <div class="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center">
+                            <i class="fa fa-truck text-green-500"></i>
+                        </div>
+                    </div>
+                    <div class="mt-2 flex items-center">
+                        <span class="text-green-500 text-sm font-medium flex items-center">
+                            <i class="fa fa-arrow-up mr-1"></i> 23%
+                        </span>
+                        <span class="text-gray-500 text-xs ml-2">较上周</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 订单统计图表 -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                <div class="bg-white rounded-lg shadow-sm p-4">
+                    <h2 class="text-lg font-bold text-gray-800 mb-4">订单状态分布</h2>
+                    <div class="h-64">
+                        <canvas id="orderStatusChart"></canvas>
+                    </div>
+                </div>
+                <div class="bg-white rounded-lg shadow-sm p-4">
+                    <h2 class="text-lg font-bold text-gray-800 mb-4">近7日订单趋势</h2>
+                    <div class="h-64">
+                        <canvas id="orderTrendChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 最近订单 -->
+            <div class="bg-white rounded-lg shadow-sm mb-6">
+                <div class="flex justify-between items-center px-4 py-3 border-b border-gray-200">
+                    <h2 class="text-lg font-bold text-gray-800">最近订单</h2>
+                    <a href="#" class="text-primary hover:text-dark text-sm font-medium transition-all-300">查看全部</a>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">订单编号</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">姓名</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">卡号</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">状态</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">创建时间</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200" id="orderTableBody">
+                            <!-- 订单数据将通过JavaScript动态填充 -->
+                        </tbody>
+                    </table>
+                </div>
+                <div class="px-4 py-3 bg-gray-50 border-t border-gray-200 sm:px-6">
+                    <div class="flex items-center justify-between">
+                        <div class="text-sm text-gray-700">
+                            显示 <span class="font-medium">1</span> 到 <span class="font-medium">10</span> 条，共 <span class="font-medium">125</span> 条记录
+                        </div>
+                        <div class="flex space-x-2">
+                            <button class="px-3 py-1 border border-gray-300 rounded-md text-sm text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50" disabled>
+                                上一页
+                            </button>
+                            <button class="px-3 py-1 border border-gray-300 rounded-md text-sm text-gray-700 bg-white hover:bg-gray-50">
+                                下一页
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 订单状态更新模态框 -->
+    <div id="updateStatusModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
+            <div class="px-4 py-3 border-b border-gray-200">
+                <h3 class="text-lg font-bold text-gray-800">更新订单状态</h3>
+            </div>
+            <div class="p-4">
+                <p class="mb-4">订单编号: <span id="modalOrderNumber" class="font-medium"></span></p>
+                <div class="mb-4">
+                    <label for="modalStatus" class="block text-sm font-medium text-gray-700 mb-1">选择新状态</label>
+                    <select id="modalStatus" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent">
+                        <option value="pending">待熬制</option>
+                        <option value="processing">已熬制</option>
+                        <option value="shipped">已发货</option>
+                    </select>
+                </div>
+                <div class="mb-4">
+                    <label for="modalNotes" class="block text-sm font-medium text-gray-700 mb-1">备注</label>
+                    <textarea id="modalNotes" rows="3" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" placeholder="可选"></textarea>
+                </div>
+            </div>
+            <div class="px-4 py-3 border-t border-gray-200 flex justify-end space-x-3">
+                <button id="cancelUpdateBtn" class="px-4 py-2 border border-gray-300 rounded-md text-gray-700 bg-white hover:bg-gray-50 transition-all-300">
+                    取消
+                </button>
+                <button id="confirmUpdateBtn" class="px-4 py-2 bg-primary text-white rounded-md hover:bg-dark transition-all-300">
+                    确认更新
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 加载动画 -->
+    <div id="loadingOverlay" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white p-6 rounded-lg shadow-lg flex flex-col items-center">
+            <div class="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary mb-4"></div>
+            <p class="text-gray-700">正在处理...</p>
+        </div>
+    </div>
+
+    <!-- 通知提示 -->
+    <div id="notificationToast" class="fixed bottom-4 right-4 bg-white rounded-lg shadow-lg border-l-4 border-primary p-4 max-w-sm transform translate-y-full opacity-0 transition-all duration-300 z-50">
+        <div class="flex items-start">
+            <div class="flex-shrink-0">
+                <i id="notificationIcon" class="fa fa-check-circle text-primary text-xl"></i>
+            </div>
+            <div class="ml-3 flex-1">
+                <p id="notificationTitle" class="text-sm font-medium text-gray-800"></p>
+                <p id="notificationMessage" class="mt-1 text-sm text-gray-600"></p>
+            </div>
+            <button id="closeNotification" class="ml-4 text-gray-400 hover:text-gray-500">
+                <i class="fa fa-times"></i>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // 初始化Supabase客户端
+        const supabaseUrl = 'https://your-supabase-url.supabase.co';
+        const supabaseKey = 'your-supabase-anon-key';
+        const supabase = createClient(supabaseUrl, supabaseKey);
+
+        // 当前编辑的订单ID
+        let currentOrderId = null;
+
+        // DOM加载完成后执行
+        document.addEventListener('DOMContentLoaded', async () => {
+            // 检查登录状态
+            checkLoginStatus();
+            
+            // 初始化图表
+            initCharts();
+            
+            // 加载订单数据
+            loadOrders();
+            
+            // 事件监听
+            setupEventListeners();
+        });
+
+        // 检查登录状态
+        function checkLoginStatus() {
+            // 实际项目中应使用Supabase的认证检查
+            // 这里使用模拟登录状态
+            const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
+            
+            if (!isLoggedIn) {
+                window.location.href = 'login.html';
+            }
+        }
+
+        // 初始化图表
+        function initCharts() {
+            // 订单状态分布图表
+            const statusCtx = document.getElementById('orderStatusChart').getContext('2d');
+            const statusChart = new Chart(statusCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['待熬制', '已熬制', '已发货'],
+                    datasets: [{
+                        data: [328, 456, 501],
+                        backgroundColor: [
+                            '#3b82f6', // blue
+                            '#f59e0b', // amber
+                            '#10b981' // emerald
+                        ],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+            
+            // 订单趋势图表
+            const trendCtx = document.getElementById('orderTrendChart').getContext('2d');
+            const trendChart = new Chart(trendCtx, {
+                type: 'line',
+                data: {
+                    labels: ['2月24日', '2月25日', '2月26日', '2月27日', '2月28日', '2月29日', '3月1日'],
+                    datasets: [{
+                        label: '订单数量',
+                        data: [42, 56, 48, 65, 72, 54, 68],
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                drawBorder: false
+                            }
+                        },
+                        x: {
+                            grid: {
+                                display: false
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 加载订单数据
+        async function loadOrders() {
+            try {
+                // 实际项目中应从Supabase获取数据
+                // const { data, error } = await supabase.from('orders').select('*').order('created_at', { ascending: false }).limit(10);
+                
+                // 使用模拟数据
+                const orders = getMockOrders();
+                
+                // 渲染订单表格
+                renderOrderTable(orders);
+            } catch (error) {
+                console.error('加载订单出错:', error);
+                showNotification('加载失败', '无法加载订单数据，请稍后重试', 'error');
+            }
+        }
+
+        // 渲染订单表格
+        function renderOrderTable(orders) {
+            const tableBody = document.getElementById('orderTableBody');
+            tableBody.innerHTML = '';
+            
+            orders.forEach(order => {
+                const row = document.createElement('tr');
+                
+                // 设置状态标签
+                let statusBadge = '';
+                if (order.status === 'pending') {
+                    statusBadge = '<span class="status-badge status-pending">待熬制</span>';
+                } else if (order.status === 'processing') {
+                    statusBadge = '<span class="status-badge status-processing">已熬制</span>';
+                } else if (order.status === 'shipped') {
+                    statusBadge = '<span class="status-badge status-shipped">已发货</span>';
+                }
+                
+                row.innerHTML = `
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-800">${order.order_number}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-800">${order.name}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-800">${maskCardNumber(order.card_number)}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm">${statusBadge}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-800">${formatDate(order.created_at)}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-800">
+                        <div class="flex space-x-2">
+                            <button class="text-primary hover:text-dark transition-all-300 view-order" data-id="${order.id}">
+                                <i class="fa fa-eye"></i>
+                            </button>
+                            <button class="text-primary hover:text-dark transition-all-300 edit-order" data-id="${order.id}">
+                                <i class="fa fa-pencil"></i>
+                            </button>
+                            <button class="text-red-500 hover:text-red-700 transition-all-300 delete-order" data-id="${order.id}">
+                                <i class="fa fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                
+                tableBody.appendChild(row);
+            });
+            
+            // 添加表格按钮事件监听
+            document.querySelectorAll('.view-order').forEach(btn => {
+                btn.addEventListener('click', () => viewOrder(btn.dataset.id));
+            });
+            
+            document.querySelectorAll('.edit-order').forEach(btn => {
+                btn.addEventListener('click', () => editOrder(btn.dataset.id));
+            });
+            
+            document.querySelectorAll('.delete-order').forEach(btn => {
+                btn.addEventListener('click', () => deleteOrder(btn.dataset.id));
+            });
+        }
+
+        // 设置事件监听
+        function setupEventListeners() {
+            // 侧边栏切换
+            document.getElementById('sidebarToggle').addEventListener('click', () => {
+                const sidebar = document.getElementById('sidebar');
+                sidebar.classList.toggle('hidden');
+            });
+            
+            // 用户菜单切换
+            document.getElementById('userMenuBtn').addEventListener('click', () => {
+                document.getElementById('userMenu').classList.toggle('hidden');
+            });
+            
+            // 点击页面其他地方关闭用户菜单
+            document.addEventListener('click', (e) => {
+                const userMenu = document.getElementById('userMenu');
+                const userMenuBtn = document.getElementById('userMenuBtn');
+                
+                if (!userMenuBtn.contains(e.target) && !userMenu.contains(e.target)) {
+                    userMenu.classList.add('hidden');
+                }
+            });
+            
+            // 退出登录
+            document.getElementById('logoutBtn').addEventListener('click', (e) => {
+                e.preventDefault();
+                logout();
+            });
+            
+            // 关闭通知
+            document.getElementById('closeNotification').addEventListener('click', () => {
+                hideNotification();
+            });
+            
+            // 模态框按钮
+            document.getElementById('cancelUpdateBtn').addEventListener('click', () => {
+                document.getElementById('updateStatusModal').classList.add('hidden');
+            });
+            
+            document.getElementById('confirmUpdateBtn').addEventListener('click', () => {
+                confirmUpdateStatus();
+            });
+            
+            // 侧边栏链接点击
+            document.querySelectorAll('.sidebar-link').forEach(link => {
+                link.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    
+                    // 移除所有链接的激活状态
+                    document.querySelectorAll('.sidebar-link').forEach(l => {
+                        l.classList.remove('sidebar-active');
+                        l.classList.add('text-gray-700', 'hover:bg-gray-100');
+                    });
+                    
+                    // 添加当前链接的激活状态
+                    link.classList.add('sidebar-active');
+                    link.classList.remove('text-gray-700', 'hover:bg-gray-100');
+                    
+                    // 这里可以根据链接执行不同的操作
+                });
+            });
+        }
+
+        // 查看订单详情
+        function viewOrder(orderId) {
+            // 实际项目中应从Supabase获取订单详情
+            const order = getMockOrders().find(o => o.id === orderId);
+            
+            if (order) {
+                // 这里可以打开详情模态框或跳转到详情页
+                alert(`查看订单: ${order.order_number}`);
+            }
+        }
+
+        // 编辑订单
+        function editOrder(orderId) {
+            // 实际项目中应从Supabase获取订单详情
+            const order = getMockOrders().find(o => o.id === orderId);
+            
+            if (order) {
+                // 设置当前编辑的订单ID
+                currentOrderId = orderId;
+                
+                // 填充模态框数据
+                document.getElementById('modalOrderNumber').textContent = order.order_number;
+                document.getElementById('modalStatus').value = order.status;
+                document.getElementById('modalNotes').value = order.notes || '';
+                
+                // 显示模态框
+                document.getElementById('updateStatusModal').classList.remove('hidden');
+            }
+        }
+
+        // 确认更新状态
+        async function confirmUpdateStatus() {
+            if (!currentOrderId) return;
+            
+            const newStatus = document.getElementById('modalStatus').value;
+            const notes = document.getElementById('modalNotes').value.trim();
+            
+            try {
+                // 显示加载动画
+                document.getElementById('loadingOverlay').classList.remove('hidden');
+                
+                // 实际项目中应更新Supabase数据
+                // const { data, error } = await supabase.from('orders').update({ status: newStatus, notes: notes, updated_at: new Date() }).eq('id', currentOrderId);
+                
+                // 模拟API延迟
+                await new Promise(resolve => setTimeout(resolve, 1000));
+                
+                // 隐藏加载动画和模态框
+                document.getElementById('loadingOverlay').classList.add('hidden');
+                document.getElementById('updateStatusModal').classList.add('hidden');
+                
+                // 显示成功通知
+                showNotification('更新成功', '订单状态已成功更新', 'success');
+                
+                // 重新加载订单数据
+                loadOrders();
+            } catch (error) {
+                console.error('更新订单出错:', error);
+                document.getElementById('loadingOverlay').classList.add('hidden');
+                showNotification('更新失败', '无法更新订单状态，请稍后重试', 'error');
+            }
+        }
+
+        // 删除订单
+        async function deleteOrder(orderId) {
+            if (!confirm('确定要删除此订单吗？此操作不可撤销。')) return;
+            
+            try {
+                // 显示加载动画
+                document.getElementById('loadingOverlay').classList.remove('hidden');
+                
+                // 实际项目中应从Supabase删除数据
+                // const { data, error } = await supabase.from('orders').delete().eq('id', orderId);
+                
+                // 模拟API延迟
+                await new Promise(resolve => setTimeout(resolve, 1000));
+                
+                // 隐藏加载动画
+                document.getElementById('loadingOverlay').classList.add('hidden');
+                
+                // 显示成功通知
+                showNotification('删除成功', '订单已成功删除', 'success');
+                
+                // 重新加载订单数据
+                loadOrders();
+            } catch (error) {
+                console.error('删除订单出错:', error);
+                document.getElementById('loadingOverlay').classList.add('hidden');
+                showNotification('删除失败', '无法删除订单，请稍后重试', 'error');
+            }
+        }
+
+        // 退出登录
+        async function logout() {
+            try {
+                // 显示加载动画
+                document.getElementById('loadingOverlay').classList.remove('hidden');
+                
+                // 实际项目中应使用Supabase的登出功能
+                // await supabase.auth.signOut();
+                
+                // 清除模拟登录状态
+                localStorage.removeItem('isLoggedIn');
+                localStorage.removeItem('userEmail');
+                
+                // 模拟API延迟
+                await new Promise(resolve => setTimeout(resolve, 500));
+                
+                // 隐藏加载动画
+                document.getElementById('loadingOverlay').classList.add('hidden');
+                
+                // 跳转到登录页
+                window.location.href = 'login.html';
+            } catch (error) {
+                console.error('退出登录出错:', error);
+                document.getElementById('loadingOverlay').classList.add('hidden');
+                showNotification('退出失败', '无法退出登录，请稍后重试', 'error');
+            }
+        }
+
+        // 显示通知
+        function showNotification(title, message, type = 'success') {
+            const toast = document.getElementById('notificationToast');
+            const icon = document.getElementById('notificationIcon');
+            const titleEl = document.getElementById('notificationTitle');
+            const messageEl = document.getElementById('notificationMessage');
+            
+            // 设置通知类型
+            if (type === 'success') {
+                icon.className = 'fa fa-check-circle text-primary text-xl';
+                toast.classList.remove('border-red-500');
+                toast.classList.add('border-primary');
+            } else if (type === 'error') {
+                icon.className = 'fa fa-exclamation-circle text-red-500 text-xl';
+                toast.classList.remove('border-primary');
+                toast.classList.add('border-red-500');
+            } else if (type === 'warning') {
+                icon.className = 'fa fa-exclamation-triangle text-amber-500 text-xl';
+                toast.classList.remove('border-primary');
+                toast.classList.add('border-amber-500');
+            }
+            
+            // 设置通知内容
+            titleEl.textContent = title;
+            messageEl.textContent = message;
+            
+            // 显示通知
+            toast.classList.remove('translate-y-full', 'opacity-0');
+            
+            // 3秒后自动隐藏
+            setTimeout(() => {
+                hideNotification();
+            }, 3000);
+        }
+
+        // 隐藏通知
+        function hideNotification() {
+            const toast = document.getElementById('notificationToast');
+            toast.classList.add('translate-y-full', 'opacity-0');
+        }
+
+        // 卡号掩码
+        function maskCardNumber(cardNumber) {
+            if (!cardNumber || cardNumber.length < 8) return cardNumber;
+            
+            const firstFour = cardNumber.substring(0, 4);
+            const lastFour = cardNumber.substring(cardNumber.length - 4);
+            const maskedLength = cardNumber.length - 8;
+            const masked = '*'.repeat(maskedLength);
+            
+            return `${firstFour}${masked}${lastFour}`;
+        }
+
+        // 日期格式化
+        function formatDate(dateString) {
+            const date = new Date(dateString);
+            return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+        }
+
+        // 获取模拟订单数据
+        function getMockOrders() {
+            return [
+                {
+                    id: '1',
+                    name: '张三',
+                    card_number: '1234567890123456',
+                    order_number: 'ORD20260302001',
+                    notes: '加急处理',
+                    status: 'shipped',
+                    created_at: '2026-03-02T08:30:00Z',
+                    updated_at: '2026-03-02T10:45:00Z'
+                },
+                {
+                    id: '2',
+                    name: '李四',
+                    card_number: '8765432109876543',
+                    order_number: 'ORD20260302002',
+                    notes: '无特殊要求',
+                    status: 'processing',
+                    created_at: '2026-03-02T09:15:00Z',
+                    updated_at: '2026-03-02T09:45:00Z'
+                },
+                {
+                    id: '3',
+                    name: '王五',
+                    card_number: '1357924680123456',
+                    order_number: 'ORD20260302003',
+                    notes: '需要包装精美',
+                    status: 'pending',
+                    created_at: '2026-03-02T10:00:00Z',
+                    updated_at: '2026-03-02T10:00:00Z'
+                },
+                {
+                    id: '4',
+                    name: '赵六',
+                    card_number: '2468135790123456',
+                    order_number: 'ORD20260302004',
+                    notes: '送货前请提前联系',
+                    status: 'shipped',
+                    created_at: '2026-03-01T14:20:00Z',
+                    updated_at: '2026-03-02T09:30:00Z'
+                },
+                {
+                    id: '5',
+                    name: '钱七',
+                    card_number: '3579246801234567',
+                    order_number: 'ORD20260302005',
+                    notes: '',
+                    status: 'processing',
+                    created_at: '2026-03-01T16:45:00Z',
+                    updated_at: '2026-03-02T08:15:00Z'
+                },
+                {
+                    id: '6',
+                    name: '孙八',
+                    card_number: '4680135792345678',
+                    order_number: 'ORD20260302006',
+                    notes: '周末送货',
+                    status: 'pending',
+                    created_at: '2026-03-02T11:30:00Z',
+                    updated_at: '2026-03-02T11:30:00Z'
+                },
+                {
+                    id: '7',
+                    name: '周九',
+                    card_number: '5791234567890123',
+                    order_number: 'ORD20260302007',
+                    notes: '需要发票',
+                    status: 'shipped',
+                    created_at: '2026-03-01T09:10:00Z',
+                    updated_at: '2026-03-01T15:20:00Z'
+                },
+                {
+                    id: '8',
+                    name: '吴十',
+                    card_number: '6801234567890123',
+                    order_number: 'ORD20260302008',
+                    notes: '拒收快递柜',
+                    status: 'processing',
+                    created_at: '2026-03-01T13:50:00Z',
+                    updated_at: '2026-03-02T07:40:00Z'
+                },
+                {
+                    id: '9',
+                    name: '郑十一',
+                    card_number: '7912345678901234',
+                    order_number: 'ORD20260302009',
+                    notes: '',
+                    status: 'pending',
+                    created_at: '2026-03-02T12:15:00Z',
+                    updated_at: '2026-03-02T12:15:00Z'
+                },
+                {
+                    id: '10',
+                    name: '王十二',
+                    card_number: '8012345678901234',
+                    order_number: 'ORD20260302010',
+                    notes: '送货到公司',
+                    status: 'shipped',
+                    created_at: '2026-03-01T11:25:00Z',
+                    updated_at: '2026-03-01T16:30:00Z'
+                }
+            ];
+        }
+    </script>
+</body>
+</html>

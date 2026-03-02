@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OCR识别 - 订单查询系统</title>
+    <!-- Tailwind CSS v3 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <!-- Supabase JS SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#1e40af',
+                        secondary: '#3b82f6',
+                        accent: '#60a5fa',
+                        light: '#eff6ff',
+                        dark: '#1e3a8a',
+                        success: '#10b981',
+                        warning: '#f59e0b',
+                        danger: '#ef4444'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .bg-gradient-primary {
+                background: linear-gradient(135deg, theme('colors.primary'), theme('colors.secondary'));
+            }
+            .text-shadow {
+                text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            }
+            .transition-all-300 {
+                transition: all 300ms ease-in-out;
+            }
+            .sidebar-active {
+                @apply bg-primary text-white;
+            }
+            .sidebar-icon {
+                @apply mr-3 text-lg;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col">
+    <!-- 顶部导航栏 -->
+    <header class="bg-white shadow-sm z-10">
+        <div class="flex justify-between items-center px-4 py-3">
+            <div class="flex items-center space-x-3">
+                <button id="sidebarToggle" class="lg:hidden text-gray-600 hover:text-primary focus:outline-none">
+                    <i class="fa fa-bars text-xl"></i>
+                </button>
+                <div class="flex items-center space-x-2">
+                    <i class="fa fa-box text-xl text-primary"></i>
+                    <h1 class="text-lg font-bold text-gray-800">订单查询系统 - 管理后台</h1>
+                </div>
+            </div>
+            <div class="flex items-center space-x-4">
+                <div class="relative">
+                    <button id="notificationBtn" class="text-gray-600 hover:text-primary focus:outline-none">
+                        <i class="fa fa-bell text-xl"></i>
+                        <span class="absolute top-0 right-0 w-2 h-2 bg-red-500 rounded-full"></span>
+                    </button>
+                </div>
+                <div class="relative">
+                    <button id="userMenuBtn" class="flex items-center space-x-2 text-gray-600 hover:text-primary focus:outline-none">
+                        <div class="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center">
+                            <i class="fa fa-user"></i>
+                        </div>
+                        <span class="hidden md:inline-block text-sm font-medium">管理员</span>
+                        <i class="fa fa-chevron-down text-xs"></i>
+                    </button>
+                    <div id="userMenu" class="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 hidden z-50">
+                        <a href="#" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">个人资料</a>
+                        <a href="#" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">设置</a>
+                        <hr class="my-1">
+                        <a href="#" id="logoutBtn" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">退出登录</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="flex flex-1 overflow-hidden">
+        <!-- 侧边栏 -->
+        <aside id="sidebar" class="w-64 bg-white shadow-md hidden lg:block flex-shrink-0 transition-all duration-300 ease-in-out">
+            <nav class="mt-5 px-2">
+                <a href="dashboard.html" class="sidebar-link flex items-center px-4 py-3 rounded-md mb-1 text-gray-700 hover:bg-gray-100 transition-all-300">
+                    <i class="fa fa-dashboard sidebar-icon"></i>
+                    <span>仪表盘</span>
+                </a>
+                <a href="#" class="sidebar-link flex items-center px-4 py-3 rounded-md mb-1 text-gray-700 hover:bg-gray-100 transition-all-300">
+                    <i class="fa fa-list-alt sidebar-icon"></i>
+                    <span>订单管理</span>
+                </a>
+                <a href="order-entry.html" class="sidebar-link flex items-center px-4 py-3 rounded-md mb-1 text-gray-700 hover:bg-gray-100 transition-all-300">
+                    <i class="fa fa-plus-circle sidebar-icon"></i>
+                    <span>订单录入</span>
+                </a>
+                <a href="ocr-recognition.html" class="sidebar-link sidebar-active flex items-center px-4 py-3 rounded-md mb-1 transition-all-300">
+                    <i class="fa fa-camera sidebar-icon"></i>
+                    <span>OCR识别</span>
+                </a>
+                <a href="#" class="sidebar-link flex items-center px-4 py-3 rounded-md mb-1 text-gray-700 hover:bg-gray-100 transition-all-300">
+                    <i class="fa fa-users sidebar-icon"></i>
+                    <span>用户管理</span>
+                </a>
+                <a href="#" class="sidebar-link flex items-center px-4 py-3 rounded-md mb-1 text-gray-700 hover:bg-gray-100 transition-all-300">
+                    <i class="fa fa-bar-chart sidebar-icon"></i>
+                    <span>统计分析</span>
+                </a>
+                <a href="#" class="sidebar-link flex items-center px-4 py-3 rounded-md mb-1 text-gray-700 hover:bg-gray-100 transition-all-300">
+                    <i class="fa fa-cog sidebar-icon"></i>
+                    <span>系统设置</span>
+                </a>
+            </nav>
+        </aside>
+
+        <!-- 主内容区 -->
+        <main class="flex-1 overflow-y-auto p-4">
+            <div class="mb-6">
+                <h2 class="text-2xl font-bold text-gray-800 mb-2">OCR识别</h2>
+                <p class="text-gray-600">通过百度OCR API识别图片中的文字信息，自动填充订单表单</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- 图片上传区域 -->
+                <div class="bg-white rounded-lg shadow-sm p-6">
+                    <h3 class="text-lg font-bold text-gray-800 mb-4">图片上传</h3>
+                    
+                    <div id="uploadContainer" class="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center cursor-pointer hover:border-primary transition-all-300">
+                        <input type="file" id="imageUpload" class="hidden" accept="image/*">
+                        <i class="fa fa-cloud-upload text-4xl text-gray-400 mb-3"></i>
+                        <p class="text-gray-600 mb-2">点击或拖拽图片到此处上传</p>
+                        <p class="text-gray-500 text-sm">支持 JPG、PNG、BMP 格式，文件大小不超过 4MB</p>
+                    </div>
+                    
+                    <div id="previewContainer" class="mt-4 hidden">
+                        <h4 class="text-sm font-medium text-gray-700 mb-2">图片预览</h4>
+                        <div class="relative">
+                            <img id="imagePreview" class="w-full h-auto rounded-md" alt="预览图片">
+                            <button id="removeImage" class="absolute top-2 right-2 w-8 h-8 rounded-full bg-red-500 text-white flex items-center justify-center hover:bg-red-600 transition-all-300">
+                                <i class="fa fa-times"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-6 flex justify-center">
+                        <button id="recognizeBtn" class="px-6 py-2 bg-primary text-white rounded-md hover:bg-dark transition-all-300 flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                            <i class="fa fa-camera mr-2"></i>开始识别
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 识别结果区域 -->
+                <div class="bg-white rounded-lg shadow-sm p-6">
+                    <h3 class="text-lg font-bold text-gray-800 mb-4">识别结果</h3>
+                    
+                    <div id="resultContainer" class="hidden">
+                        <div class="mb-6">
+                            <h4 class="text-sm font-medium text-gray-700 mb-2">原始识别文本</h4>
+                            <div id="rawResult" class="p-3 bg-gray-50 rounded-md text-sm text-gray-800 max-h-40 overflow-y-auto"></div>
+                        </div>
+                        
+                        <form id="orderForm" class="space-y-4">
+                            <div>
+                                <label for="name" class="block text-sm font-medium text-gray-700 mb-1">姓名</label>
+                                <input type="text" id="name" name="name" 
+                                    class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all-300"
+                                    placeholder="请从识别结果中提取或手动输入">
+                            </div>
+                            
+                            <div>
+                                <label for="cardNumber" class="block text-sm font-medium text-gray-700 mb-1">卡号</label>
+                                <input type="text" id="cardNumber" name="cardNumber" 
+                                    class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all-300"
+                                    placeholder="请从识别结果中提取或手动输入">
+                            </div>
+                            
+                            <div>
+                                <label for="orderNumber" class="block text-sm font-medium text-gray-700 mb-1">订单编号</label>
+                                <div class="flex">
+                                    <input type="text" id="orderNumber" name="orderNumber" 
+                                        class="flex-1 px-4 py-2 border border-gray-300 rounded-l-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all-300"
+                                        placeholder="系统自动生成或手动输入">
+                                    <button type="button" id="generateOrderNumber" class="px-4 py-2 bg-gray-100 border border-l-0 border-gray-300 rounded-r-md text-gray-700 hover:bg-gray-200 transition-all-300">
+                                        生成
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <div>
+                                <label for="status" class="block text-sm font-medium text-gray-700 mb-1">订单状态</label>
+                                <select id="status" name="status" 
+                                    class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all-300">
+                                    <option value="pending">待熬制</option>
+                                    <option value="processing">已熬制</option>
+                                    <option value="shipped">已发货</option>
+                                </select>
+                            </div>
+                            
+                            <div>
+                                <label for="notes" class="block text-sm font-medium text-gray-700 mb-1">备注</label>
+                                <textarea id="notes" name="notes" rows="3"
+                                    class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all-300"
+                                    placeholder="请从识别结果中提取或手动输入"></textarea>
+                            </div>
+                            
+                            <div class="flex justify-end space-x-3">
+                                <button type="button" id="resetForm" class="px-6 py-2 border border-gray-300 rounded-md text-gray-700 bg-white hover:bg-gray-50 transition-all-300">
+                                    重置
+                                </button>
+                                <button type="submit" id="submitForm" class="px-6 py-2 bg-primary text-white rounded-md hover:bg-dark transition-all-300">
+                                    保存订单
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                    
+                    <div id="emptyResult" class="text-center py-12">
+                        <i class="fa fa-file-text-o text-4xl text-gray-400 mb-3"></i>
+                        <p class="text-gray-500">上传图片并点击"开始识别"按钮查看识别结果</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 加载动画 -->
+    <div id="loadingOverlay" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white p-6 rounded-lg shadow-lg flex flex-col items-center">
+            <div class="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary mb-4"></div>
+            <p class="text-gray-700">正在处理...</p>
+        </div>
+    </div>
+
+    <!-- 通知提示 -->
+    <div id="notificationToast" class="fixed bottom-4 right-4 bg-white rounded-lg shadow-lg border-l-4 border-primary p-4 max-w-sm transform translate-y-full opacity-0 transition-all duration-300 z-50">
+        <div class="flex items-start">
+            <div class="flex-shrink-0">
+                <i id="notificationIcon" class="fa fa-check-circle text-primary text-xl"></i>
+            </div>
+            <div class="ml-3 flex-1">
+                <p id="notificationTitle" class="text-sm font-medium text-gray-800"></p>
+                <p id="notificationMessage" class="mt-1 text-sm text-gray-600"></p>
+            </div>
+            <button id="closeNotification" class="ml-4 text-gray-400 hover:text-gray-500">
+                <i class="fa fa-times"></i>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // 初始化Supabase客户端
+        const supabaseUrl = 'https://your-supabase-url.supabase.co';
+        const supabaseKey = 'your-supabase-anon-key';
+        const supabase = createClient(supabaseUrl, supabaseKey);
+
+        // 百度OCR API配置
+        const BAIDU_API_KEY = 'your-api-key';
+        const BAIDU_SECRET_KEY = 'your-secret-key';
+
+        // DOM加载完成后执行
+        document.addEventListener('DOMContentLoaded', () => {
+            // 检查登录状态
+            checkLoginStatus();
+            
+            // 事件监听
+            setupEventListeners();
+        });
+
+        // 检查登录状态
+        function checkLoginStatus() {
+            // 实际项目中应使用Supabase的认证检查
+            // 这里使用模拟登录状态
+            const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
+            
+            if (!isLoggedIn) {
+                window.location.href = 'login.html';
+            }
+        }
+
+        // 设置事件监听
+        function setupEventListeners() {
+            // 侧边栏切换
+            document.getElementById('sidebarToggle').addEventListener('click', () => {
+                const sidebar = document.getElementById('sidebar');
+                sidebar.classList.toggle('hidden');
+            });
+            
+            // 用户菜单切换
+            document.getElementById('userMenuBtn').addEventListener('click', () => {
+                document.getElementById('userMenu').classList.toggle('hidden');
+            });
+            
+            // 点击页面其他地方关闭用户菜单
+            document.addEventListener('click', (e) => {
+                const userMenu = document.getElementById('userMenu');
+                const userMenuBtn = document.getElementById('userMenuBtn');
+                
+                if (!userMenuBtn.contains(e.target) && !userMenu.contains(e.target)) {
+                    userMenu.classList.add('hidden');
+                }
+            });
+            
+            // 退出登录
+            document.getElementById('logoutBtn').addEventListener('click', (e) => {
+                e.preventDefault();
+                logout();
+            });
+            
+            // 关闭通知
+            document.getElementById('closeNotification').addEventListener('click', () => {
+                hideNotification();
+            });
+            
+            // 图片上传
+            const uploadContainer = document.getElementById('uploadContainer');
+            const imageUpload = document.getElementById('imageUpload');
+            
+            uploadContainer.addEventListener('click', () => {
+                imageUpload.click();
+            });
+            
+            uploadContainer.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadContainer.classList.add('border-primary');
+            });
+            
+            uploadContainer.addEventListener('dragleave', () => {
+                uploadContainer.classList.remove('border-primary');
+            });
+            
+            uploadContainer.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadContainer.classList.remove('border-primary');
+                
+                if (e.dataTransfer.files.length > 0) {
+                    handleImageUpload(e.dataTransfer.files[0]);
+                }
+            });
+            
+            imageUpload.addEventListener('change', () => {
+                if (imageUpload.files.length > 0) {
+                    handleImageUpload(imageUpload.files[0]);
+                }
+            });
+            
+            // 移除图片
+            document.getElementById('removeImage').addEventListener('click', () => {
+                resetImageUpload();
+            });
+            
+            // 开始识别
+            document.getElementById('recognizeBtn').addEventListener('click', async () => {
+                await recognizeImage();
+            });
+            
+            // 生成订单编号
+            document.getElementById('generateOrderNumber').addEventListener('click', () => {
+                document.getElementById('orderNumber').value = generateUniqueOrderNumber();
+            });
+            
+            // 重置表单
+            document.getElementById('resetForm').addEventListener('click', () => {
+                document.getElementById('orderForm').reset();
+            });
+            
+            // 表单提交
+            document.getElementById('orderForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                await submitOrder();
+            });
+        }
+
+        // 处理图片上传
+        function handleImageUpload(file) {
+            // 检查文件类型
+            if (!file.type.match('image.*')) {
+                showNotification('上传失败', '请上传图片文件', 'error');
+                return;
+            }
+            
+            // 检查文件大小
+            if (file.size > 4 * 1024 * 1024) {
+                showNotification('上传失败', '图片大小不能超过4MB', 'error');
+                return;
+            }
+            
+            // 显示预览
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.getElementById('imagePreview').src = e.target.result;
+                document.getElementById('previewContainer').classList.remove('hidden');
+                document.getElementById('recognizeBtn').disabled = false;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // 重置图片上传
+        function resetImageUpload() {
+            document.getElementById('imageUpload').value = '';
+            document.getElementById('previewContainer').classList.add('hidden');
+            document.getElementById('recognizeBtn').disabled = true;
+            document.getElementById('emptyResult').classList.remove('hidden');
+            document.getElementById('resultContainer').classList.add('hidden');
+        }
+
+        // 识别图片
+        async function recognizeImage() {
+            try {
+                // 显示加载动画
+                document.getElementById('loadingOverlay').classList.remove('hidden');
+                
+                // 获取图片数据
+                const imageData = document.getElementById('imagePreview').src;
+                
+                // 实际项目中应调用百度OCR API
+                // const accessToken = await getBaiduAccessToken();
+                // const result = await callBaiduOCRAPI(imageData, accessToken);
+                
+                // 模拟OCR识别结果
+                const result = getMockOCRResult();
+                
+                // 隐藏加载动画
+                document.getElementById('loadingOverlay').classList.add('hidden');
+                
+                // 显示识别结果
+                document.getElementById('emptyResult').classList.add('hidden');
+                document.getElementById('resultContainer').classList.remove('hidden');
+                document.getElementById('rawResult').textContent = result.text;
+                
+                // 尝试自动填充表单
+                autoFillForm(result);
+            } catch (error) {
+                console.error('OCR识别出错:', error);
+                document.getElementById('loadingOverlay').classList.add('hidden');
+                showNotification('识别失败', '无法识别图片，请稍后重试', 'error');
+            }
+        }
+
+        // 自动填充表单
+        function autoFillForm(result) {
+            // 这里应该根据实际OCR结果的格式和内容进行解析
+            // 以下是一个简单的示例
+            
+            // 尝试提取姓名
+            const nameMatch = result.text.match(/姓名[:：]\s*([^\n]+)/);
+            if (nameMatch && nameMatch[1]) {
+                document.getElementById('name').value = nameMatch[1].trim();
+            }
+            
+            // 尝试提取卡号
+            const cardMatch = result.text.match(/卡号[:：]\s*([^\n]+)/);
+            if (cardMatch && cardMatch[1]) {
+                document.getElementById('cardNumber').value = cardMatch[1].trim();
+            }
+            
+            // 尝试提取备注
+            const notesMatch = result.text.match(/备注[:：]\s*([^\n]+)/);
+            if (notesMatch && notesMatch[1]) {
+                document.getElementById('notes').value = notesMatch[1].trim();
+            }
+            
+            // 生成订单编号
+            document.getElementById('orderNumber').value = generateUniqueOrderNumber();
+        }
+
+        // 提交订单
+        async function submitOrder() {
+            const name = document.getElementById('name').value.trim();
+            const cardNumber = document.getElementById('cardNumber').value.trim();
+            const orderNumber = document.getElementById('orderNumber').value.trim();
+            const status = document.getElementById('status').value;
+            const notes = document.getElementById('notes').value.trim();
+            
+            // 表单验证
+            if (!name || !cardNumber || !orderNumber) {
+                showNotification('提交失败', '请填写所有必填字段', 'error');
+                return;
+            }
+            
+            try {
+                // 显示加载动画
+                document.getElementById('loadingOverlay').classList.remove('hidden');
+                
+                // 实际项目中应保存到Supabase
+                // const { data, error } = await supabase.from('orders').insert([
+                //     { name, card_number: cardNumber, order_number: orderNumber, status, notes }
+                // ]);
+                
+                // 模拟API延迟
+                await new Promise(resolve => setTimeout(resolve, 1000));
+                
+                // 隐藏加载动画
+                document.getElementById('loadingOverlay').classList.add('hidden');
+                
+                // 显示成功通知
+                showNotification('提交成功', '订单已成功录入系统', 'success');
+                
+                // 重置表单和图片上传
+                document.getElementById('orderForm').reset();
+                resetImageUpload();
+            } catch (error) {
+                console.error('提交订单出错:', error);
+                document.getElementById('loadingOverlay').classList.add('hidden');
+                showNotification('提交失败', '无法提交订单，请稍后重试', 'error');
+            }
+        }
+
+        // 获取百度AccessToken
+        async function getBaiduAccessToken() {
+            const response = await fetch('https://aip.baidubce.com/oauth/2.0/token', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded'
+                },
+                body: `grant_type=client_credentials&client_id=${BAIDU_API_KEY}&client_secret=${BAIDU_SECRET_KEY}`
+            });
+            
+            const data = await response.json();
+            return data.access_token;
+        }
+
+        // 调用百度OCR API
+        async function callBaiduOCRAPI(imageData, accessToken) {
+            // 移除data:image/jpeg;base64,前缀
+            const base64Image = imageData.split(',')[1];
+            
+            const response = await fetch('https://aip.baidubce.com/rest/2.0/ocr/v1/general_basic?access_token=' + accessToken, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded'
+                },
+                body: `image=${encodeURIComponent(base64Image)}`
+            });
+            
+            const data = await response.json();
+            
+            // 提取识别文本
+            let text = '';
+            if (data.words_result) {
+                text = data.words_result.map(item => item.words).join('\n');
+            }
+            
+            return {
+                text,
+                raw: data
+            };
+        }
+
+        // 生成唯一订单编号
+        function generateUniqueOrderNumber() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            const random = String(Math.floor(Math.random() * 10000)).padStart(4, '0');
+            
+            return `ORD${year}${month}${day}${random}`;
+        }
+
+        // 退出登录
+        async function logout() {
+            try {
+                // 显示加载动画
+                document.getElementById('loadingOverlay').classList.remove('hidden');
+                
+                // 实际项目中应使用Supabase的登出功能
+                // await supabase.auth.signOut();
+                
+                // 清除模拟登录状态
+                localStorage.removeItem('isLoggedIn');
+                localStorage.removeItem('userEmail');
+                
+                // 模拟API延迟
+                await new Promise(resolve => setTimeout(resolve, 500));
+                
+                // 隐藏加载动画
+                document.getElementById('loadingOverlay').classList.add('hidden');
+                
+                // 跳转到登录页
+                window.location.href = 'login.html';
+            } catch (error) {
+                console.error('退出登录出错:', error);
+                document.getElementById('loadingOverlay').classList.add('hidden');
+                showNotification('退出失败', '无法退出登录，请稍后重试', 'error');
+            }
+        }
+
+        // 显示通知
+        function showNotification(title, message, type = 'success') {
+            const toast = document.getElementById('notificationToast');
+            const icon = document.getElementById('notificationIcon');
+            const titleEl = document.getElementById('notificationTitle');
+            const messageEl = document.getElementById('notificationMessage');
+            
+            // 设置通知类型
+            if (type === 'success') {
+                icon.className = 'fa fa-check-circle text-primary text-xl';
+                toast.classList.remove('border-red-500');
+                toast.classList.add('border-primary');
+            } else if (type === 'error') {
+                icon.className = 'fa fa-exclamation-circle text-red-500 text-xl';
+                toast.classList.remove('border-primary');
+                toast.classList.add('border-red-500');
+            } else if (type === 'warning') {
+                icon.className = 'fa fa-exclamation-triangle text-amber-500 text-xl';
+                toast.classList.remove('border-primary');
+                toast.classList.add('border-amber-500');
+            }
+            
+            // 设置通知内容
+            titleEl.textContent = title;
+            messageEl.textContent = message;
+            
+            // 显示通知
+            toast.classList.remove('translate-y-full', 'opacity-0');
+            
+            // 3秒后自动隐藏
+            setTimeout(() => {
+                hideNotification();
+            }, 3000);
+        }
+
+        // 隐藏通知
+        function hideNotification() {
+            const toast = document.getElementById('notificationToast');
+            toast.classList.add('translate-y-full', 'opacity-0');
+        }
+
+        // 获取模拟OCR结果
+        function getMockOCRResult() {
+            return {
+                text: `客户订单信息
+姓名：张三
+卡号：1234567890123456
+联系方式：13800138000
+订单类型：中药熬制
+备注：需要加急处理，客户明天下午要出差
+日期：2026年3月2日`,
+                raw: {
+                    words_result: [
+                        { words: '客户订单信息' },
+                        { words: '姓名：张三' },
+                        { words: '卡号：1234567890123456' },
+                        { words: '联系方式：13800138000' },
+                        { words: '订单类型：中药熬制' },
+                        { words: '备注：需要加急处理，客户明天下午要出差' },
+                        { words: '日期：2026年3月2日' }
+                    ]
+                }
+            };
+        }
+    </script>
+</body>
+</html>
